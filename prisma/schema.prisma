@@ -1,0 +1,72 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Every record below is scoped to an Organization (the "tenant").
+// Every query in the service layer filters by organizationId so that
+// one tenant can never read or write another tenant's data.
+model Organization {
+  id        String   @id @default(cuid())
+  name      String
+  createdAt DateTime @default(now())
+
+  users    User[]
+  projects Project[]
+}
+
+enum Role {
+  OWNER // full access within the organization
+  MEMBER // can manage projects and tasks
+  VIEWER // read-only access
+}
+
+model User {
+  id             String   @id @default(cuid())
+  email          String   @unique
+  passwordHash   String
+  role           Role     @default(MEMBER)
+  organizationId String
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  tasks        Task[]
+
+  @@index([organizationId])
+}
+
+model Project {
+  id             String   @id @default(cuid())
+  name           String
+  organizationId String
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  tasks        Task[]
+
+  @@index([organizationId])
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  DONE
+}
+
+model Task {
+  id          String     @id @default(cuid())
+  title       String
+  status      TaskStatus @default(TODO)
+  projectId   String
+  assigneeId  String?
+  createdAt   DateTime   @default(now())
+
+  project  Project @relation(fields: [projectId], references: [id])
+  assignee User?   @relation(fields: [assigneeId], references: [id])
+
+  @@index([projectId])
+}
